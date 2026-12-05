@@ -10,5 +10,8 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2"
+  },
+  "dependencies": {
+    "perfect-freehand": "^1.2.3"
   }
 }

@@ -1,4 +1,5 @@
-import {beat,clamp,makeNotes,stem,notePoint,schedule} from './score.js';
+import {getStroke} from './vendor/perfect-freehand.mjs';
+import {beat,clamp,makeNotes,stem,notePoint,schedule,inkBranches,inkPressure} from './score.js';
 const $=id=>document.getElementById(id),canvas=$('ink'),g=canvas.getContext('2d');
 let ctx,out,running=false,recording=false,replaying=false,t=0,last=performance.now(),events=[],song=null,pointer=null,lastStep=-1,replayIndex=0,w=0,h=0,grain;
 function resize(){w=innerWidth;h=innerHeight;const d=Math.min(devicePixelRatio||1,2);canvas.width=w*d;canvas.height=h*d;g.setTransform(d,0,0,d,0,0);const p=document.createElement('canvas');p.width=p.height=180;const c=p.getContext('2d'),im=c.createImageData(180,180);let s=137;for(let i=0;i<im.data.length;i+=4){s=(Math.imul(s,1664525)+1013904223)>>>0;im.data[i]=im.data[i+1]=im.data[i+2]=60;im.data[i+3]=s%14;}c.putImageData(im,0,0);grain=g.createPattern(p,'repeat');}addEventListener('resize',resize);resize();
@@ -19,11 +20,31 @@ function download(blob,name){const u=URL.createObjectURL(blob),a=document.create
 $('save').onclick=()=>download(new Blob([JSON.stringify(song)],{type:'application/json'}),'my-ink-song.json');
 $('open').onchange=async()=>{try{const file=$('open').files[0];if(!file)return;if(file.size>2e6)throw Error('Song file is too large.');const s=JSON.parse(await file.text());if(s.version!==1||!Number.isFinite(s.duration)||s.duration<=0||s.duration>600||!Array.isArray(s.events)||s.events.length>15000||s.events.some(e=>!Number.isFinite(e.t)||e.t<0||e.t>s.duration||!Number.isFinite(e.note)||e.note<24||e.note>96||!Number.isFinite(e.duration)||e.duration<=0||e.duration>10||!Number.isFinite(e.velocity)||e.velocity<0||e.velocity>1||!['melody','chord','bass'].includes(e.voice)))throw Error('This is not a supported ink song.');song={version:1,duration:s.duration,events:s.events.sort((a,b)=>a.t-b.t)};ui();status('Song opened. Press Replay to hear and see it.');}catch(e){status(e.message);}finally{$('open').value='';}};
 $('wav').onclick=async()=>{const button=$('wav');button.disabled=true;try{status('Rendering your audio…');const offline=new OfflineAudioContext(1,Math.ceil((song.duration+1)*44100),44100),master=offline.createGain();master.gain.value=.7;master.connect(offline.destination);song.events.forEach(e=>schedule(offline,master,e,e.t));const buffer=await offline.startRendering(),samples=buffer.getChannelData(0),bytes=new ArrayBuffer(44+samples.length*2),v=new DataView(bytes);const word=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};word(0,'RIFF');v.setUint32(4,36+samples.length*2,true);word(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,44100,true);v.setUint32(28,88200,true);v.setUint16(32,2,true);v.setUint16(34,16,true);word(36,'data');v.setUint32(40,samples.length*2,true);samples.forEach((n,i)=>v.setInt16(44+i*2,clamp(n,-1,1)*32767,true));download(new Blob([bytes],{type:'audio/wav'}),'my-ink-song.wav');status('Audio exported. Save song also keeps the drawing for replay.');}catch(e){status('Export failed: '+e.message);}finally{ui();}};
-function render(){g.fillStyle='#f4f1e9';g.fillRect(0,0,w,h);g.fillStyle=grain;g.fillRect(0,0,w,h);const speed=w/18,head=w*.75,px=s=>head+(s-t)*speed,py=y=>h*(.23+y*.48);g.lineCap='round';g.lineJoin='round';
-// A continuous spine remains alive even without sound; deterministic time gives repeatable drawings.
-for(let pass=0;pass<3;pass++){g.beginPath();for(let s=t-18;s<=t;s+=.035){const x=px(s),y=py(stem(s))+Math.sin(s*37+pass)*.45+pass*.65;if(s===t-18)g.moveTo(x,y);else g.lineTo(x,y);}g.strokeStyle=pass?'#34433c28':'#34433caa';g.lineWidth=pass?.6:1.1;g.stroke();}
-const visible=events.filter(e=>e.t<=t&&e.t>t-22);for(const e of visible){const age=Math.min(e.duration+1.5,t-e.t),fade=clamp((18-(t-e.t))/5);for(let pass=0;pass<3;pass++){g.beginPath();for(let a=0;a<=age+.001;a+=.025){const p=notePoint(e,Math.min(a,age)),x=px(p.x),y=py(p.y)+(a===0?0:Math.sin(a*42+e.note+pass)*.7* Math.sin(a*Math.PI/(e.duration+1.5)));if(a===0)g.moveTo(x,y);else g.lineTo(x,y);}g.strokeStyle=`rgba(39,57,47,${fade*(pass?.12:.65)})`;g.lineWidth=pass?.5:(e.voice==='bass'?2:e.voice==='chord'?1.1:.75)*e.velocity/.55;g.stroke();}}
-g.beginPath();g.arc(head,py(stem(t)),2,0,Math.PI*2);g.fillStyle='#40584a';g.fill();}
+// Pressure outlines rather than repeated noisy parallel polylines. The soft outer
+// deposit suggests capillary absorption; the core retains crisp wet pigment.
+function paintInk(points,size,alpha=1,taper=false){
+  const outline=getStroke(points,{size,thinning:.85,smoothing:.65,streamline:0,simulatePressure:false,start:{taper:taper?12:0},end:{taper:taper?22:0},last:true});
+  if(outline.length<3)return;
+  const path=new Path2D();path.moveTo(...outline[0]);for(let i=1;i<outline.length;i++)path.lineTo(...outline[i]);path.closePath();
+  g.save();g.globalAlpha=alpha;g.fillStyle='#28382f';g.shadowColor='#334a3838';g.shadowBlur=2.5;g.fill(path);g.shadowBlur=0;g.fillStyle='#17271ed0';g.fill(path);g.restore();
+}
+function render(){
+  g.fillStyle='#f4f1e9';g.fillRect(0,0,w,h);
+  const speed=w/18,head=w*.75,px=s=>head+(s-t)*speed,py=y=>h*(.23+y*.48);
+  const visible=events.filter(e=>e.t<=t&&e.t>t-24),points=[];
+  // Exactly horizontal centreline. Only pigment width changes with the music.
+  for(let s=t-18;s<=t+.001;s+=.035)points.push([px(s),py(stem(s)),inkPressure(s,visible)]);
+  paintInk(points,8,.94);
+  for(const e of inkBranches(visible)){
+    const life=e.duration+1.5,age=Math.min(life,t-e.t),fade=clamp((18-(t-e.t))/3),branch=[];
+    if(age<=0)continue;
+    for(let a=0;a<age;a+=.025){const p=notePoint(e,a),u=a/life;branch.push([px(p.x),py(p.y),.12+e.velocity*.75*Math.sin(Math.PI*u)**2]);}
+    const end=notePoint(e,age);branch.push([px(end.x),py(end.y),.12+e.velocity*.75*Math.sin(Math.PI*age/life)**2]);
+    paintInk(branch,e.voice==='bass'?6:4,fade*.82,true);
+  }
+  // Paper grain crosses the pigment too, instead of making every mark wobble.
+  g.fillStyle=grain;g.fillRect(0,0,w,h);
+}
 function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;if(running){t+=dt;if(replaying){while(replayIndex<song.events.length&&song.events[replayIndex].t<=t+.08){const e=song.events[replayIndex++];events.push(e);schedule(ctx,out,e,ctx.currentTime+Math.max(0,e.t-t));}if(t>=song.duration){running=false;replaying=false;status('End of your song. Replay it, or play something new.');ui();}}else if(pointer)addNotes(pointer.x,pointer.y);if(!recording&&!replaying)events=events.filter(e=>e.t>t-24);if(recording&&t>=599)$('record').click();}render();requestAnimationFrame(frame);}requestAnimationFrame(frame);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){running=false;ctx?.suspend();pointer=null;ui();status('Paused while away. Press Play to continue.');}});
 Object.defineProperty(window,'inkDiagnostics',{get:()=>({time:t,running,recording,replaying,events:events.map(e=>({...e})),song:song?structuredClone(song):null})});
