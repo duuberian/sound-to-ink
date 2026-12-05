@@ -2,7 +2,7 @@
 
 A local musical sketchbook: one moving ink thread on subtly grained paper. Touch/drag to play melody (upper third), harmony (middle), or bass (lower third); horizontal position chooses notes. Keyboard: focus the canvas, arrows choose position/voice, Space plays.
 
-Notes are quantized to a 96 BPM pulse. A C / Am / F / G progression and compatible pentatonic note choices constrain the composition. Web Audio synthesis uses filtered oscillators with soft envelopes, not the old fixed demonstration loop. The main spine is perfectly horizontal. Notes swell its pigment width rather than bending it. A maximum of one branch per four beats (including whole chords) grows out and rejoins it; bass bends down, upper voices bend up. Marks age out rather than filling the canvas.
+Notes are quantized to a 96 BPM pulse. A C / Am / F / G progression and compatible pentatonic note choices constrain the composition. Web Audio synthesis uses filtered oscillators with soft envelopes, not the old fixed demonstration loop. The main thread flows as a smooth wave; notes bend it and swell its pigment width. One flourish per four-beat phrase grows out and rejoins it: melody traces a curling wave, harmony opens into fine nested petals, and bass makes a broad downward swell. Marks age out rather than filling the canvas.
 
 ## Recording
 
@@ -20,4 +20,4 @@ Play/Pause stops the timeline and audio together. Leaving the tab pauses it. No 
 
 ## Ink rendering
 
-Uses [perfect-freehand](https://github.com/steveruizok/perfect-freehand) 1.2.3 with explicit, deterministic music-envelope pressure, smooth variable-width silhouettes and tapered ornaments. A restrained soft edge approximates absorption into paper; it is not a physical fluid solver. Chord tones still all sound, but share one ornament. Tests cover the straight spine, branch density, and pigment attack/decay.
+Uses [perfect-freehand](https://github.com/steveruizok/perfect-freehand) 1.2.3 with explicit, deterministic music-envelope pressure, smooth variable-width silhouettes and tapered ornaments. A restrained soft edge approximates absorption into paper; it is not a physical fluid solver. Chord tones still all sound, but share one ornament. Tests cover the flowing spine, connected and bounded flourishes, phrase density, and pigment attack/decay.

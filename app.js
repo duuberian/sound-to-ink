@@ -32,15 +32,20 @@ function render(){
   g.fillStyle='#f4f1e9';g.fillRect(0,0,w,h);
   const speed=w/18,head=w*.75,px=s=>head+(s-t)*speed,py=y=>h*(.23+y*.48);
   const visible=events.filter(e=>e.t<=t&&e.t>t-24),points=[];
-  // Exactly horizontal centreline. Only pigment width changes with the music.
-  for(let s=t-18;s<=t+.001;s+=.035)points.push([px(s),py(stem(s)),inkPressure(s,visible)]);
+  // A continuous wave with note-driven swells and space between flourishes.
+  for(let s=t-18;s<=t+.001;s+=.035)points.push([px(s),py(stem(s,visible)),inkPressure(s,visible)]);
   paintInk(points,8,.94);
   for(const e of inkBranches(visible)){
-    const life=e.duration+1.5,age=Math.min(life,t-e.t),fade=clamp((18-(t-e.t))/3),branch=[];
+    const life=e.duration+1.5,age=Math.min(life,t-e.t),fade=clamp((18-(t-e.t))/3);
     if(age<=0)continue;
-    for(let a=0;a<age;a+=.025){const p=notePoint(e,a),u=a/life;branch.push([px(p.x),py(p.y),.12+e.velocity*.75*Math.sin(Math.PI*u)**2]);}
-    const end=notePoint(e,age);branch.push([px(end.x),py(end.y),.12+e.velocity*.75*Math.sin(Math.PI*age/life)**2]);
-    paintInk(branch,e.voice==='bass'?6:4,fade*.82,true);
+    const strands=e.voice==='chord'?3:e.voice==='bass'?2:1;
+    for(let strand=strands-1;strand>=0;strand--){
+      const branch=[];
+      for(let a=0;a<age;a+=.025){const p=notePoint(e,a,visible,strand),u=a/life;branch.push([px(p.x),py(p.y),.09+e.velocity*.8*Math.sin(Math.PI*u)**2]);}
+      const end=notePoint(e,age,visible,strand);branch.push([px(end.x),py(end.y),.09+e.velocity*.8*Math.sin(Math.PI*age/life)**2]);
+      paintInk(branch,strand?2:e.voice==='bass'?7:4.5,fade*(strand?.32:.85),true);
+    }
+
   }
   // Paper grain crosses the pigment too, instead of making every mark wobble.
   g.fillStyle=grain;g.fillRect(0,0,w,h);
