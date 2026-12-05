@@ -1,0 +1,5 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {bandEnergy,clamp,Sound} from '../audio.js';
+for(const rate of [44100,48000])for(const [hz,band]of [[80,0],[700,1],[6000,2]])test(`${hz} Hz maps to expected band at ${rate} Hz`,()=>{const db=new Float32Array(2048).fill(-Infinity);db[Math.round(hz*4096/rate)]=-20;const energies=[[30,250],[250,2500],[2500,14000]].map(([a,b])=>bandEnergy(db,rate,4096,a,b));assert.equal(energies.indexOf(Math.max(...energies)),band);assert.ok(Math.abs(energies[band]-.1)<1e-6);});
+test('silence contributes no band energy',()=>assert.equal(bandEnergy(new Float32Array(2048).fill(-Infinity),48000,4096,30,250),0));
+test('clamp bounds extreme signals',()=>{assert.equal(clamp(5),1);assert.equal(clamp(-1),0);});
+test('stop releases tracks and resets levels',()=>{const s=new Sound();let stopped=0;s.stream={getTracks:()=>[{stop:()=>stopped++}]};s.levels.bass=1;s.mode='mic';s.stop();assert.equal(stopped,1);assert.equal(s.levels.bass,0);assert.equal(s.mode,'none');});

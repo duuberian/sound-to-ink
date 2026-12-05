@@ -1,0 +1,14 @@
+{
+  "name": "sound-to-ink",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "python3 -m http.server 8765",
+    "test:browser": "node tests/browser-check.mjs && node tests/physics-check.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
