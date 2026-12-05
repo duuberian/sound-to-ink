@@ -1,7 +1,17 @@
 export const beat=.625;
 export const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export function voiceAt(y){return y<.34?'melody':y<.68?'chord':'bass'}
-export function makeNotes(t,x,y){const step=Math.ceil(t/beat),at=step*beat,bar=Math.floor(step/16),root=[48,45,53,55][bar%4],voice=voiceAt(y),scale=bar%4===1?[0,2,3,7,10]:[0,2,4,7,9];const pitch=root+12+scale[Math.min(4,Math.floor(clamp(x)*5))];return (voice==='chord'?[root,root+(bar%4===1?3:4),root+7]:[voice==='bass'?root-12:pitch]).map((note,i)=>({t:at,note,voice,duration:voice==='chord'?beat*3:voice==='bass'?beat*1.5:beat*.8,velocity:.55+i*.03}));}
+// Fifteen diatonic pitches across two octaves, with eighth-note timing.
+export const noteStep=beat/2;
+export function makeNotes(t,x,y){
+ const step=Math.ceil(t/noteStep),at=step*noteStep,bar=Math.floor(step/32),root=[48,45,53,55][bar%4],voice=voiceAt(y);
+ const scale=bar%4===1?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11];
+ const degree=Math.min(14,Math.floor(clamp(x)*15));
+ const pitch=d=>scale[d%7]+12*Math.floor(d/7);
+ const chordDegree=Math.min(6,Math.floor(clamp(x)*7));
+ const notes=voice==='chord'?[0,2,4].map(d=>root+pitch(chordDegree+d)):[root+(voice==='bass'?-12:12)+pitch(degree)];
+ return notes.map((note,i)=>({t:at,note,voice,duration:voice==='chord'?beat*3:voice==='bass'?beat*1.5:beat*.8,velocity:.55+i*.03}));
+}
 // A slow travelling wave, lifted by the actual notes rather than random jitter.
 export function stem(t,events=[]){let swell=0;for(const e of events){const age=t-e.t,life=e.duration+1.5;if(age<0||age>life)continue;const u=age/life,envelope=Math.sin(Math.PI*u)**2;swell+=Math.sin(u*Math.PI*2)*(e.voice==='bass'?-.13:.075)*e.velocity*envelope;}return .53+.065*Math.sin(t*1.25)+.025*Math.sin(t*2.6+.7)+.12*Math.tanh(swell/.12);}
 // One coherent flourish per phrase; chord tones never become separate branches.
